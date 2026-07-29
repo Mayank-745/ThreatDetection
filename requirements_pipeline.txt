@@ -1,0 +1,11 @@
+# Option 2 Pipeline Requirements
+# Run: pip install -r requirements_pipeline.txt
+
+pandas>=2.0.0
+numpy>=1.24.0
+scikit-learn>=1.2.0
+xgboost>=1.7.0
+torch>=2.0.0
+scapy>=2.5.0
+cicflowmeter>=0.1.6  # Python implementation of CICFlowMeter
+# Note: For Zeek, it is recommended to use Docker on Windows.

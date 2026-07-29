@@ -24,6 +24,7 @@ if _ROOT not in sys.path:
 from backend.config import APP_TITLE, APP_DESCRIPTION, APP_VERSION, CORS_ALLOW_ORIGINS
 from backend.routers.forensic_router import router as forensic_router
 from backend.routers.threat_router   import router as threat_router
+from backend.routers.traffic_router  import router as traffic_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -72,6 +73,7 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(forensic_router)
 app.include_router(threat_router)
+app.include_router(traffic_router)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -88,6 +90,7 @@ async def root():
             "forensic_analysis" : "POST /forensics/analyze",
             "threat_analyze_json": "POST /threat/analyze",
             "threat_analyze_csv" : "POST /threat/analyze/upload",
+            "pcap_analyze"       : "POST /traffic/analyze-pcap",
             "alerts"            : "GET  /threat/alerts",
             "model_info"        : "GET  /threat/model/info",
         },

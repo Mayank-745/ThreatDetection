@@ -1,18 +1,28 @@
-# Environments
+# =========================
+# Virtual Environments
+# =========================
 venv/
-.env
-
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
 env/
+.venv/
+ENV/
+.env
+Python-3.10.13/
+cicenv310/
+Python-3.10.13/cicenv310/
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+
+# Distribution / packaging
 build/
-develop-eggs/
 dist/
 downloads/
+develop-eggs/
 eggs/
 .eggs/
 lib/
@@ -21,24 +31,49 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
-# Data and Models (Large files)
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# Type checker caches
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# =========================
+# Data & Models
+# =========================
 *.pkl
 *.pt
+*.pth
 *.model
 *.h5
 *.weights
-*.csv
-*.log
-*.json
-!attack_mapping.json
-!package.json
-!tsconfig.json
 
-# Directories with datasets or outputs
+# Ignore datasets
 CSE-CIC-IDS2018/
 ML dataset/
 Network_dataset_Bro/
@@ -46,10 +81,52 @@ temp_uploads/
 evidence_out/
 MLmodel/
 
-# IDEs
+# Ignore CSVs by default
+*.csv
+
+# Logs
+*.log
+
+# Ignore JSON by default except these
+*.json
+!attack_mapping.json
+!package.json
+!tsconfig.json
+
+# =========================
+# IDE
+# =========================
 .vscode/
 .idea/
 
-# OS files
+# =========================
+# OS Files
+# =========================
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# =========================
+# Git
+# =========================
+*.orig
+
+# Virtual environments
+venv/
+env/
+.venv/
+cicenv/
+
+# Python installation/archive
+Python-3.10.13/
+Python-3.10.13.tgz
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# PCAP files
+*.pcap
+*.cap

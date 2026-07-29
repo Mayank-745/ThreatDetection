@@ -73,6 +73,16 @@ SUSPICIOUS_KEYWORDS = [
     "payload",
     "reverse shell",
     "backdoor",
+    "meterpreter",
+    "beaconing",
+    "powershell -e",
+    "nc -e",
+    "netcat",
+    "nmap",
+    "masscan",
+    "sqlmap",
+    "gobuster",
+    "dirbuster",
 ]
 
 # Severity thresholds based on suspicious event count

@@ -172,32 +172,53 @@ def predict_dataframe_summary(df: pd.DataFrame) -> Dict[str, Any]:
     predictions = predict(df)
 
     total      = len(predictions)
-    attacks    = [p for p in predictions if p.threat_label.upper() != "BENIGN"]
-    anomalies  = [p for p in predictions if p.is_anomaly]
-    dl_anom    = [p for p in predictions if p.is_dl_anomaly]
+    attacks    = []
+    anomalies  = 0
+    dl_anoms   = 0
+    
+    # Strictly count from predictions list to avoid summary drift
+    # FAIL-SAFE COUNTING (v2.1)
+    for p in predictions:
+        if str(p.threat_label).upper() != "BENIGN":
+            attacks.append(p)
+        
+        # Explicit boolean check for DL anomalies
+        if p.is_dl_anomaly is True:
+            dl_anoms += 1
+        elif hasattr(p.is_dl_anomaly, "any") and p.is_dl_anomaly: # handle numpy scalar
+            dl_anoms += 1
+            
+        if bool(p.is_anomaly):
+            anomalies += 1
 
     from collections import Counter
     label_dist = Counter(p.threat_label for p in predictions)
-
     severity_dist = Counter(p.severity.value for p in predictions)
 
     avg_conf  = float(np.mean([p.confidence  for p in predictions])) if predictions else 0.0
     avg_anom  = float(np.mean([p.anomaly_score for p in predictions])) if predictions else 0.0
-    avg_dl_anom = 0.0
-    if predictions and any(p.dl_anomaly_score is not None for p in predictions):
-        dl_scores = [p.dl_anomaly_score for p in predictions if p.dl_anomaly_score is not None]
-        avg_dl_anom = float(np.mean(dl_scores)) if dl_scores else 0.0
+    
+    dl_scores = [p.dl_anomaly_score for p in predictions if p.dl_anomaly_score is not None]
+    avg_dl_anom = float(np.mean(dl_scores)) if dl_scores else 0.0
+
+    if dl_scores:
+        logger.info(
+            f"!!! [DL_SCORES_STATS] Min: {np.min(dl_scores):.6f} | Max: {np.max(dl_scores):.6f} | "
+            f"Mean: {np.mean(dl_scores):.6f} | Threshold: 1.0"
+        )
+
+    logger.info(f"!!! [ML_SERVICE_v2.1] Summary computed: total={total}, attacks={len(attacks)}, dl_anom={dl_anoms}")
 
     return {
         "total_records"        : total,
         "attack_count"         : len(attacks),
-        "anomaly_count"        : len(anomalies),
-        "dl_anomaly_count"     : len(dl_anom),
+        "anomaly_count"        : anomalies,
+        "dl_anomaly_count"     : int(dl_anoms),
         "benign_count"         : total - len(attacks),
         "threat_distribution"  : dict(label_dist),
         "severity_distribution": dict(severity_dist),
         "avg_confidence"       : round(avg_conf, 4),
         "avg_anomaly_score"    : round(avg_anom, 4),
         "avg_dl_anomaly_score" : round(avg_dl_anom, 6),
-        "model_engine"         : predictions[0].model_used if predictions else "N/A",
+        "model_engine"         : predictions[0].model_used if predictions else "XGBoost",
     }

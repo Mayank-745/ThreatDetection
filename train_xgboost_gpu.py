@@ -1,6 +1,6 @@
 """
 XGBoost GPU Trainer — Zeek Dataset
-====================================
+------------------------------------
 Trains XGBoost using GPU acceleration (tree_method=hist, device=cuda)
 on the zeek_dataset processed CSVs with a live tqdm progress bar.
 
@@ -39,9 +39,9 @@ from sklearn.metrics import (
 
 warnings.filterwarnings("ignore")
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Paths
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_TRAIN  = os.path.join(HERE, "ML dataset", "processed_train.csv")
 DEFAULT_TEST   = os.path.join(HERE, "ML dataset", "processed_test.csv")
@@ -51,27 +51,27 @@ OUT_CM         = os.path.join(HERE, "MLmodel", "xgb_confusion_matrix.png")
 
 RANDOM_STATE = 42
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Pretty banner helpers
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def banner(text: str):
     width = 62
-    print("\n" + "═" * width)
+    print("\n" + "=" * width)
     print(f"  {text}")
-    print("═" * width)
+    print("=" * width)
 
 def info(msg: str):
-    print(f"  [•] {msg}")
+    print(f"  [*] {msg}")
 
 def ok(msg: str):
-    print(f"  [✓] {msg}")
+    print(f"  [+] {msg}")
 
 def warn(msg: str):
     print(f"  [!] {msg}")
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # GPU probe
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def probe_gpu() -> bool:
     """Return True if XGBoost can use CUDA."""
     try:
@@ -84,9 +84,9 @@ def probe_gpu() -> bool:
     except Exception:
         return False
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # tqdm XGBoost callback
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 class TqdmCallback(xgb.callback.TrainingCallback):
     """
     Progress bar callback for xgb.train().
@@ -102,7 +102,7 @@ class TqdmCallback(xgb.callback.TrainingCallback):
     def before_training(self, model):
         self._bar = tqdm(
             total=self.total_rounds,
-            desc=f"  🚀 {self.task_name}",
+            desc=f"  [>] {self.task_name}",
             unit="round",
             bar_format=(
                 "{desc}: {percentage:5.1f}%|{bar:30}| "
@@ -136,13 +136,13 @@ class TqdmCallback(xgb.callback.TrainingCallback):
            f"({elapsed/60:.1f} min)")
         return model
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Data loading
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def load_data(train_path: str, test_path: str | None):
     banner("Data Loading")
 
-    # ── Training data ────────────────────────────────────
+    # -- Training data ------------------------------------
     info(f"Reading training file …  {train_path}")
     t0  = time.time()
     df_train = pd.read_csv(train_path, low_memory=False)
@@ -153,7 +153,7 @@ def load_data(train_path: str, test_path: str | None):
     if "label" not in df_train.columns:
         raise ValueError("Column 'label' not found in training CSV.")
 
-    # ── Feature / target split ────────────────────────────
+    # -- Feature / target split ----------------------------
     drop_cols = [c for c in ["label", "attack_type"] if c in df_train.columns]
     X_train   = df_train.drop(columns=drop_cols)
     y_binary_train = df_train["label"].astype(int).values
@@ -183,7 +183,7 @@ def load_data(train_path: str, test_path: str | None):
     info(f"Class balance — 0: {(y_binary_train==0).sum():,}  "
          f"1: {(y_binary_train==1).sum():,}")
 
-    # ── Test data ────────────────────────────────────────
+    # -- Test data ----------------------------------------
     if test_path and os.path.isfile(test_path):
         info(f"Reading test file …  {test_path}")
         t0 = time.time()
@@ -240,9 +240,9 @@ def load_data(train_path: str, test_path: str | None):
         le_atk,
     )
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Build XGBoost params
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def make_binary_params(use_gpu: bool, max_depth: int, eta: float) -> dict:
     p = {
         "objective"        : "binary:logistic",
@@ -280,9 +280,9 @@ def make_multiclass_params(num_class: int, use_gpu: bool,
         p["device"] = "cuda"
     return p
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Train
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def train_binary(X_train, y_train, X_test, y_test,
                  use_gpu: bool, rounds: int,
                  max_depth: int, eta: float):
@@ -334,9 +334,9 @@ def train_multiclass(X_train, y_train, X_test, y_test,
     )
     return model
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Evaluation
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def evaluate_binary(model, X_test, y_test):
     banner("Binary Model Evaluation")
     dtest  = xgb.DMatrix(X_test)
@@ -379,9 +379,9 @@ def evaluate_multiclass(model, X_test, y_test, class_names):
     cm = confusion_matrix(y_test, y_pred)
     return acc, prec, rec, cm
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Confusion matrix plot
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def save_confusion_matrix(cm: np.ndarray, class_names: list,
                            title: str, path: str):
     n = len(class_names)
@@ -396,11 +396,11 @@ def save_confusion_matrix(cm: np.ndarray, class_names: list,
     plt.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
-    ok(f"Confusion matrix saved → {path}")
+    ok(f"Confusion matrix saved -> {path}")
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Save model
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def save_model(model: xgb.Booster, path: str,
                feature_cols: list, label_encoder=None,
                task: str = "binary"):
@@ -416,11 +416,11 @@ def save_model(model: xgb.Booster, path: str,
         pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
 
     size_mb = os.path.getsize(path) / 1_048_576
-    ok(f"Saved → {path}  ({size_mb:.2f} MB)")
+    ok(f"Saved -> {path}  ({size_mb:.2f} MB)")
 
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 # Main
-# ──────────────────────────────────────────────────────────────
+# --------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(
         description="Train XGBoost on Zeek dataset (GPU-accelerated)"
@@ -441,7 +441,7 @@ def main():
                         help="Skip multiclass attack-type model")
     args = parser.parse_args()
 
-    # ── GPU check ─────────────────────────────────────────────
+    # -- GPU check --------------------------------------------─
     banner("XGBoost GPU Trainer — Zeek Dataset")
 
     if args.cpu:
@@ -455,7 +455,7 @@ def main():
         else:
             warn("GPU not available — falling back to CPU.")
 
-    # ── Load data ─────────────────────────────────────────────
+    # -- Load data --------------------------------------------─
     (
         X_train, X_test,
         y_bin_train, y_bin_test,
@@ -465,14 +465,46 @@ def main():
 
     total_t0 = time.time()
 
-    # ── Binary model ──────────────────────────────────────────
+    # -- Binary model ------------------------------------------
+    # Downsample ATTACK (1) to match BENIGN (0) for binary task
+    idx_0 = np.where(y_bin_train == 0)[0]
+    idx_1 = np.where(y_bin_train == 1)[0]
+
+    if len(idx_1) > len(idx_0):
+        info(f"Downsampling binary ATTACK class ({len(idx_1):,} -> {len(idx_0):,}) for balanced training.")
+        sampled_idx_1 = np.random.choice(idx_1, len(idx_0), replace=False)
+        bin_train_idx = np.concatenate([idx_0, sampled_idx_1])
+        np.random.shuffle(bin_train_idx)
+        
+        X_train_bin = X_train[bin_train_idx]
+        y_bin_train_run = y_bin_train[bin_train_idx]
+    else:
+        X_train_bin = X_train
+        y_bin_train_run = y_bin_train
+
+    # Also balance the test set for a balanced confusion matrix / evaluation
+    if y_bin_test is not None:
+        idx_0_t = np.where(y_bin_test == 0)[0]
+        idx_1_t = np.where(y_bin_test == 1)[0]
+        if len(idx_1_t) > len(idx_0_t):
+            sampled_idx_1_t = np.random.choice(idx_1_t, len(idx_0_t), replace=False)
+            bin_test_idx = np.concatenate([idx_0_t, sampled_idx_1_t])
+            X_test_bin = X_test[bin_test_idx]
+            y_bin_test_run = y_bin_test[bin_test_idx]
+        else:
+            X_test_bin = X_test
+            y_bin_test_run = y_bin_test
+    else:
+        X_test_bin = X_test
+        y_bin_test_run = None
+
     bin_model = train_binary(
-        X_train, y_bin_train, X_test, y_bin_test,
+        X_train_bin, y_bin_train_run, X_test_bin, y_bin_test_run,
         use_gpu=use_gpu, rounds=args.rounds,
         max_depth=args.max_depth, eta=args.eta,
     )
     bin_acc, bin_prec, bin_rec, bin_cm, bin_classes = evaluate_binary(
-        bin_model, X_test, y_bin_test
+        bin_model, X_test_bin, y_bin_test_run
     )
     save_confusion_matrix(
         bin_cm, bin_classes,
@@ -481,14 +513,14 @@ def main():
     )
     save_model(bin_model, OUT_THREAT, feature_cols, task="binary")
 
-    # ── Multiclass model ──────────────────────────────────────
+    # -- Multiclass model --------------------------------------
     atk_acc = atk_prec = atk_rec = None
 
     if not args.binary_only and y_atk_train is not None and le_atk is not None:
 
         num_cls = len(le_atk.classes_)
 
-        # ⚡ GPU MEMORY SAFE SAMPLING
+        # INFO: GPU MEMORY SAFE SAMPLING
         SAMPLE_SIZE = 3_000_000
 
         if len(X_train) > SAMPLE_SIZE:
@@ -536,29 +568,29 @@ def main():
         else:
             warn("No 'attack_type' column found — skipping multiclass model.")
 
-    # ── Final summary ─────────────────────────────────────────
+    # -- Final summary ----------------------------------------─
     total_elapsed = time.time() - total_t0
     banner("Training Complete — Summary")
     info(f"Total elapsed time : {total_elapsed:.1f}s  ({total_elapsed/60:.1f} min)")
     info(f"Device used        : {'GPU (CUDA)' if use_gpu else 'CPU'}")
     print()
-    print("  ┌─────────────────────────────────────────────────────┐")
+    print("  ┌----------------------------------------------------─┐")
     print(f"  │  Binary Threat Model                                │")
     print(f"  │    Accuracy  : {bin_acc*100:6.2f}%                            │")
     print(f"  │    Precision : {bin_prec:.4f}                              │")
     print(f"  │    Recall    : {bin_rec:.4f}                              │")
     if atk_acc is not None:
-        print(f"  ├─────────────────────────────────────────────────────┤")
+        print(f"  ├----------------------------------------------------─┤")
         print(f"  │  Attack Type Model                                  │")
         print(f"  │    Accuracy  : {atk_acc*100:6.2f}%                            │")
         print(f"  │    Precision : {atk_prec:.4f}                              │")
         print(f"  │    Recall    : {atk_rec:.4f}                              │")
-    print("  └─────────────────────────────────────────────────────┘")
+    print("  └----------------------------------------------------─┘")
     print()
-    info(f"Binary model    → {OUT_THREAT}")
+    info(f"Binary model    -> {OUT_THREAT}")
     if atk_acc is not None:
-        info(f"Attack model    → {OUT_ATTACK}")
-    info(f"Confusion matrix → {OUT_CM}")
+        info(f"Attack model    -> {OUT_ATTACK}")
+    info(f"Confusion matrix -> {OUT_CM}")
     print()
 
 

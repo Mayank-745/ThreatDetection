@@ -166,11 +166,13 @@ async def analyze_csv_upload(
             total_records        = summary["total_records"],
             attack_count         = summary["attack_count"],
             anomaly_count        = summary["anomaly_count"],
+            dl_anomaly_count     = summary.get("dl_anomaly_count", 0),
             benign_count         = summary["benign_count"],
             threat_distribution  = summary["threat_distribution"],
             severity_distribution= summary["severity_distribution"],
             avg_confidence       = summary["avg_confidence"],
             avg_anomaly_score    = summary["avg_anomaly_score"],
+            avg_dl_anomaly_score = summary.get("avg_dl_anomaly_score", 0.0),
             model_engine         = summary["model_engine"],
             predictions          = predictions,
         )

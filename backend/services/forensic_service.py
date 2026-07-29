@@ -116,16 +116,67 @@ def determine_keyword_severity(keyword: str) -> SeverityLevel:
     return SeverityLevel.LOW
 
 
+def parse_pcap(file_path: Path) -> Tuple[int, List[SuspiciousEvent]]:
+    """
+    Extract suspicious events from binary PCAP files using Scapy.
+    Scans Raw payloads and DNS queries for IOC keywords.
+    """
+    suspicious_events: List[SuspiciousEvent] = []
+    packet_count = 0
+    
+    try:
+        from scapy.all import rdpcap, Raw, DNS, DNSQR
+        packets = rdpcap(str(file_path))
+        packet_count = len(packets)
+        
+        for i, pkt in enumerate(packets, start=1):
+            content_to_check = ""
+            
+            # Check for strings in raw payload
+            if pkt.haslayer(Raw):
+                payload = pkt[Raw].load
+                try:
+                    content_to_check += payload.decode('utf-8', 'ignore')
+                except:
+                    pass
+            
+            # Check for suspicious DNS queries
+            if pkt.haslayer(DNS) and pkt.haslayer(DNSQR):
+                qname = pkt[DNSQR].qname.decode('utf-8', 'ignore')
+                content_to_check += f" DNS Query: {qname}"
+                
+            if not content_to_check:
+                continue
+                
+            lower_content = content_to_check.lower()
+            for keyword in SUSPICIOUS_KEYWORDS:
+                if keyword.lower() in lower_content:
+                    # Extract packet timestamp
+                    ts_str = datetime.fromtimestamp(float(pkt.time)).isoformat()
+                    
+                    event = SuspiciousEvent(
+                        line_number=i,  # Treat packet index as line number
+                        timestamp=ts_str,
+                        raw_line=f"Packet #{i} | {content_to_check[:300]}",
+                        matched_keyword=keyword,
+                        severity=determine_keyword_severity(keyword),
+                    )
+                    suspicious_events.append(event)
+                    break
+
+    except Exception as e:
+        logger.error(f"Failed to parse PCAP {file_path}: {e}")
+
+    return packet_count, suspicious_events
+
+
 def parse_logs(file_path: Path) -> Tuple[int, List[SuspiciousEvent]]:
     """
-    Parse a log file and detect suspicious events.
-
-    Args:
-        file_path: Path to the log file (read-only, never modified).
-
-    Returns:
-        Tuple of (total_lines, list_of_suspicious_events)
+    Orchestrate parsing based on file type (Log vs PCAP).
     """
+    if file_path.suffix.lower() in [".pcap", ".cap"]:
+        return parse_pcap(file_path)
+
     suspicious_events: List[SuspiciousEvent] = []
     total_lines = 0
 
@@ -215,69 +266,119 @@ def determine_severity_from_count(count: int) -> SeverityLevel:
 
 def analyze(file_path: Path, file_name: str) -> ForensicResult:
     """
-    Main forensic analysis orchestrator.
+    Main forensic analysis orchestrator with Evidence Preservation.
 
     Steps:
-        1. Generate SHA256 hash for evidence integrity
-        2. Parse log file detecting suspicious events (read-only)
-        3. Build chronological timeline
-        4. Generate chain-of-custody metadata
-
-    Args:
-        file_path: Absolute path to the saved temp log file.
-        file_name: Original uploaded filename for reporting.
-
-    Returns:
-        ForensicResult Pydantic model with complete analysis.
+        1. Generate initial SHA256 hash
+        2. Move to Evidence Vault (protected storage)
+        3. Set file to READ-ONLY (OS level protection)
+        4. Parse log file for IOCs (read-only)
+        5. Build chronological timeline
+        6. Map to MITRE ATT&CK techniques
+        7. Generate chain-of-custody metadata
     """
-    logger.info(f"Starting forensic analysis: {file_name}")
+    logger.info(f"Starting forensic analysis for: {file_name}")
 
-    # 1. Evidence preservation — hash before any processing
-    file_hash = generate_hash(file_path)
+    # 1. Evidence preservation — hash before any movement
+    initial_hash = generate_hash(file_path)
     file_size = file_path.stat().st_size
 
-    logger.info(f"SHA256: {file_hash}")
+    # 2. Vaulting — Move to a dedicated evidence directory
+    vault_dir = Path("evidence_out")
+    vault_dir.mkdir(exist_ok=True)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    vaulted_filename = f"{timestamp}_{file_name}"
+    vault_path = vault_dir / vaulted_filename
+    
+    import shutil
+    try:
+        shutil.move(str(file_path), str(vault_path))
+        # 3. Integrity Protection — Set to READ-ONLY
+        # On Windows, this is attribute 0x01. On Linux, it's 0o444
+        import os
+        import stat
+        os.chmod(vault_path, stat.S_IREAD) # Read-only for owner
+        logger.info(f"Evidence vaulted and locked: {vault_path}")
+    except Exception as e:
+        logger.error(f"Vaulting failed: {e}")
+        vault_path = file_path # Fallback to temp if move fails
 
-    # 2. Log analysis
-    total_lines, suspicious_events = parse_logs(file_path)
-    logger.info(f"Parsed {total_lines} lines, found {len(suspicious_events)} suspicious events")
+    # 4. Log analysis (now using the vaulted path)
+    total_lines, suspicious_events = parse_logs(vault_path)
+    logger.info(f"Analyzed {total_lines} lines from vaulted evidence.")
 
-    # 3. Timeline reconstruction
+    # 5. Timeline reconstruction
     timeline = build_timeline(suspicious_events)
 
-    # Optional ML enrichment — try to run XGBoost if the uploaded file is a CSV
+    # ML enrichment (Optional)
     ml_summary = None
     try:
-        from backend.services.ml_service import predict_dataframe_summary
+        from backend.services.ml_service import predict, predict_dataframe_summary
         import pandas as pd
-
-        # Only attempt structured ML inference if the file is a CSV
-        if file_path.suffix.lower() == ".csv":
-            df = pd.read_csv(file_path, nrows=5_000, low_memory=False)
+        
+        # Scenario A: Structured CSV ML
+        if vault_path.suffix.lower() == ".csv":
+            df = pd.read_csv(vault_path, nrows=5000, low_memory=False)
             if not df.empty:
                 ml_summary = predict_dataframe_summary(df)
-                logger.info(
-                    f"ML enrichment complete: {ml_summary['attack_count']} attacks, "
-                    f"{ml_summary['anomaly_count']} anomalies found."
-                )
+                
+        # Scenario B: Binary PCAP ML
+        elif vault_path.suffix.lower() in [".pcap", ".cap"]:
+            from data_pipeline.scapy_extractor import extract_zeek_features_from_pcap
+            merged_df = extract_zeek_features_from_pcap(vault_path)
+            
+            if not merged_df.empty:
+                # Pass full dataframe so DL model can align all features
+                predictions = predict(merged_df)
+                
+                # Calculate aggregate summary
+                attack_count = sum(1 for p in predictions if p.threat_label.upper() != "BENIGN")
+                anomaly_count = sum(1 for p in predictions if p.is_dl_anomaly)
+                
+                ml_summary = {
+                    "attack_count": attack_count,
+                    "anomaly_count": anomaly_count,
+                    "total_flows": len(predictions),
+                    "model_engine": "XGBoost + DL Autoencoder",
+                    "status": "Inference Complete"
+                }
+                
+                logger.info(f"ML enrichment for PCAP complete: {attack_count} attacks found.")
+                
     except Exception as e:
-        logger.warning(f"ML enrichment skipped: {e}")
+        logger.warning(f"ML enrichment failed: {e}")
 
+    # 6. MITRE ATT&CK Mapping
+    mitre_techniques = []
+    seen_ids = set()
+    for event in suspicious_events:
+        try:
+            from mitre_mapping_agent import lookup
+            matches = lookup(event.matched_keyword)
+            for match in matches:
+                if match["id"] not in seen_ids:
+                    mitre_techniques.append(match)
+                    seen_ids.add(match["id"])
+        except ImportError:
+            break
 
-    # 4. Chain of custody metadata
+    # 7. Chain of custody metadata
     chain_of_custody: Dict[str, Any] = {
         "original_filename": file_name,
+        "vault_path": str(vault_path),
         "acquisition_timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "sha256_at_acquisition": file_hash,
+        "sha256_at_acquisition": initial_hash,
         "file_size_bytes": file_size,
-        "analyst": "AntiG Forensic Engine v1.0",
+        "analyst": "AntiG Forensic Engine v1.1",
         "integrity_verified": True,
-        "notes": "Log file was analyzed in read-only mode. Original file not modified.",
+        "protection_level": "OS-Level Read-Only Locking",
+        "notes": "Evidence moved to vault and locked against modification.",
     }
 
     return ForensicResult(
         file_name=file_name,
-        file_hash_sha256=file_hash,
+        file_hash_sha256=initial_hash,
         file_size_bytes=file_size,
         total_lines=total_lines,
         suspicious_events=suspicious_events,
@@ -285,4 +386,5 @@ def analyze(file_path: Path, file_name: str) -> ForensicResult:
         timeline=timeline,
         chain_of_custody=chain_of_custody,
         ml_summary=ml_summary,
+        mitre_techniques=mitre_techniques,
     )

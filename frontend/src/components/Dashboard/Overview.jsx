@@ -26,22 +26,24 @@ export function Overview() {
                     alerts.forEach(a => { if (counts[a.severity] !== undefined) counts[a.severity]++; });
                     
                     setSeverityData([
-                        { name: 'Critical', value: counts.CRITICAL, color: '#ef4444' },
-                        { name: 'High', value: counts.HIGH, color: '#f97316' },
-                        { name: 'Medium', value: counts.MEDIUM, color: '#facc15' },
-                        { name: 'Low', value: counts.LOW, color: '#3b82f6' },
-                        { name: 'Info', value: counts.INFO, color: '#94a3b8' }
+                        { name: 'Critical', value: counts.CRITICAL, color: '#f85149' },
+                        { name: 'High', value: counts.HIGH, color: '#d29922' },
+                        { name: 'Medium', value: counts.MEDIUM, color: '#00f2ff' },
+                        { name: 'Low', value: counts.LOW, color: '#3fb950' },
+                        { name: 'Info', value: counts.INFO, color: '#8b949e' }
                     ].filter(d => d.value > 0));
 
                     const sourceCounts = {};
                     alerts.forEach(a => {
-                        const source = a.log_source || 'Unknown';
+                        // Strip port number from IP:port strings
+                        const raw = a.log_source || 'Unknown';
+                        const source = raw.includes(':') ? raw.substring(0, raw.lastIndexOf(':')) : raw;
                         sourceCounts[source] = (sourceCounts[source] || 0) + 1;
                     });
                     const topSources = Object.keys(sourceCounts)
-                        .map(k => ({ ip: k.substring(0, 15), incidents: sourceCounts[k] }))
+                        .map(k => ({ ip: k, incidents: sourceCounts[k] }))
                         .sort((a, b) => b.incidents - a.incidents)
-                        .slice(0, 4);
+                        .slice(0, 5);
                     setTopIPs(topSources);
 
                     // Fake trend data based on total
@@ -91,53 +93,56 @@ export function Overview() {
                             <AreaChart data={threatData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorThreats" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8} />
-                                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+                                        <stop offset="5%" stopColor="#f85149" stopOpacity={0.3} />
+                                        <stop offset="95%" stopColor="#f85149" stopOpacity={0} />
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                                <XAxis dataKey="time" stroke="#94a3b8" />
-                                <YAxis stroke="#94a3b8" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(240, 246, 252, 0.05)" vertical={false} />
+                                <XAxis dataKey="time" stroke="#8b949e" fontSize={12} tickLine={false} axisLine={false} />
+                                <YAxis stroke="#8b949e" fontSize={12} tickLine={false} axisLine={false} />
                                 <Tooltip
-                                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }}
-                                    itemStyle={{ color: '#f8fafc' }}
+                                    contentStyle={{ backgroundColor: '#0d1117', border: '1px solid rgba(240, 246, 252, 0.1)', borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}
+                                    itemStyle={{ color: '#f0f6fc', fontFamily: 'Outfit' }}
                                 />
-                                <Area type="monotone" dataKey="threats" stroke="#ef4444" fillOpacity={1} fill="url(#colorThreats)" />
+                                <Area type="monotone" dataKey="threats" stroke="#f85149" fillOpacity={1} fill="url(#colorThreats)" strokeWidth={3} />
                             </AreaChart>
                         </ResponsiveContainer>
                     </div>
                 </div>
 
                 <div className="chart-card glass-panel secondary-chart">
-                    <h3>Severity Distribution</h3>
-                    <div className="chart-wrapper flex-center">
-                        <ResponsiveContainer width="100%" height={250}>
-                            <PieChart>
-                                <Pie
-                                    data={severityData}
-                                    cx="50%"
-                                    cy="50%"
-                                    innerRadius={60}
-                                    outerRadius={80}
-                                    paddingAngle={5}
-                                    dataKey="value"
-                                >
-                                    {severityData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.color} />
-                                    ))}
-                                </Pie>
-                                <Tooltip
-                                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }}
-                                    itemStyle={{ color: '#f8fafc' }}
-                                />
-                            </PieChart>
-                        </ResponsiveContainer>
+                    <h3>// Severity Distribution</h3>
+                    <div className="severity-chart-layout">
+                        <div className="pie-container">
+                            <ResponsiveContainer width="100%" height={220}>
+                                <PieChart>
+                                    <Pie
+                                        data={severityData}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={55}
+                                        outerRadius={80}
+                                        paddingAngle={4}
+                                        dataKey="value"
+                                        strokeWidth={0}
+                                    >
+                                        {severityData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.color} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip
+                                        contentStyle={{ backgroundColor: '#0d1117', border: '1px solid rgba(240, 246, 252, 0.1)', borderRadius: '12px' }}
+                                        itemStyle={{ color: '#f0f6fc', fontFamily: 'JetBrains Mono' }}
+                                    />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </div>
                         <div className="legend">
                             {severityData.map(item => (
                                 <div key={item.name} className="legend-item">
-                                    <span className="dot" style={{ backgroundColor: item.color }}></span>
+                                    <span className="dot" style={{ backgroundColor: item.color, boxShadow: `0 0 6px ${item.color}` }}></span>
                                     <span className="label">{item.name}</span>
-                                    <span className="value">{item.value}</span>
+                                    <span className="value" style={{ color: item.color }}>{item.value}</span>
                                 </div>
                             ))}
                         </div>
@@ -145,21 +150,31 @@ export function Overview() {
                 </div>
 
                 <div className="chart-card glass-panel top-ips-chart">
-                    <h3>Top Attacker IPs</h3>
+                    <h3>// Top Attacker IPs</h3>
                     <div className="chart-wrapper">
                         <ResponsiveContainer width="100%" height={250}>
-                            <BarChart data={topIPs} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={true} vertical={false} />
-                                <XAxis type="number" stroke="#94a3b8" hide />
-                                <YAxis dataKey="ip" type="category" stroke="#e2e8f0" width={100} tick={{ fontSize: 12 }} />
-                                <Tooltip
-                                    cursor={{ fill: '#334155', opacity: 0.4 }}
-                                    contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}
+                            <BarChart data={topIPs} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(240, 246, 252, 0.05)" horizontal={false} vertical={true} />
+                                <XAxis type="number" stroke="#8b949e" fontSize={11} tickLine={false} axisLine={false} />
+                                <YAxis
+                                    dataKey="ip"
+                                    type="category"
+                                    stroke="#8b949e"
+                                    width={130}
+                                    tick={{ fontSize: 11, fontFamily: 'JetBrains Mono', fill: '#c9d1d9' }}
+                                    tickLine={false}
+                                    axisLine={false}
                                 />
-                                <Bar dataKey="incidents" fill="#3b82f6" radius={[0, 4, 4, 0]}>
-                                    {topIPs.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={'#3b82f6'} />
-                                    ))}
+                                <Tooltip
+                                    cursor={{ fill: 'rgba(0, 242, 255, 0.04)' }}
+                                    contentStyle={{ backgroundColor: '#0d1117', border: '1px solid rgba(240, 246, 252, 0.1)', borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)', fontFamily: 'JetBrains Mono' }}
+                                    itemStyle={{ color: '#f0f6fc' }}
+                                />
+                                <Bar dataKey="incidents" radius={[0, 6, 6, 0]}>
+                                    {topIPs.map((_, index) => {
+                                        const colors = ['#00f2ff', '#f85149', '#d29922', '#3fb950', '#a371f7'];
+                                        return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} fillOpacity={0.85} />;
+                                    })}
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>

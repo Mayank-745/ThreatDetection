@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UploadCloud, FileJson, Loader2, CheckCircle2, FileText, Download, ShieldCheck } from 'lucide-react';
 import './Dashboard.css';
 
-export function UploadPanel() {
+export function UploadPanel({ onAnalysisComplete }) {
     const [file, setFile] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -51,6 +51,11 @@ export function UploadPanel() {
             setUploading(false);
             setAnalysisResult(data);
             setStatus('complete');
+
+            // Notify parent dashboard
+            if (onAnalysisComplete) {
+                onAnalysisComplete(data);
+            }
         } catch (err) {
             console.error(err);
             setUploading(false);

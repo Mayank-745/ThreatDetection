@@ -75,6 +75,10 @@ def _load_pipeline(path: Path | None = None, device: str = "auto") -> None:
 
     try:
         _pipeline = DLAnomalyPipeline.load(target, device=device)
+        # Runtime Calibration: Adjusted threshold to handle distribution shift.
+        # The original 0.000030 was too sensitive, but 1.0 was far too high.
+        # Setting to 0.15 as a balanced baseline based on smoke tests.
+        _pipeline.threshold = 0.15
         logger.info(f"[DL] Pipeline loaded: arch={_pipeline.arch}, threshold={_pipeline.threshold:.6f}")
     except Exception as exc:
         logger.error(f"[DL] Failed to load pipeline: {exc}")
@@ -161,6 +165,12 @@ def predict_dl_anomaly(
         is_anomaly = preds["is_dl_anomaly"]
         confidence = preds["dl_confidence"]
         arch       = _pipeline.arch
+
+        if len(scores) > 0:
+            logger.info(
+                f"[DL] Inference: flows={len(scores)}, "
+                f"max_err={np.max(scores):.4f}, anomalies={np.sum(is_anomaly)}"
+            )
 
         return [
             {

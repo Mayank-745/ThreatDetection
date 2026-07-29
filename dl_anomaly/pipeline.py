@@ -163,10 +163,12 @@ class DLAnomalyPipeline:
         if drop:
             df = df.drop(columns=drop)
 
-        # Drop non-numeric
-        non_num = df.select_dtypes(exclude=[np.number]).columns.tolist()
-        if non_num:
-            df = df.drop(columns=non_num)
+        # Force everything to numeric (crucial for consistency)
+        for col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors='coerce')
+
+        # Drop columns that are entirely NaN after conversion
+        df = df.dropna(axis=1, how='all')
 
         df = df.replace([np.inf, -np.inf], np.nan).fillna(0)
 

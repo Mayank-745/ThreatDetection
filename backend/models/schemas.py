@@ -121,6 +121,10 @@ class ForensicResult(BaseModel):
             "threat distribution, model engine used."
         )
     )
+    mitre_techniques: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="MITRE ATT&CK techniques mapped to detected suspicious events"
+    )
 
 
 # ─── Threat-only Analyze Request ────────────────────────────────────────────────────────────

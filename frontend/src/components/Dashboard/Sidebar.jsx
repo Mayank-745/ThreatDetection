@@ -6,7 +6,7 @@ export function Sidebar({ items, activeTab, onTabChange }) {
         <aside className="sidebar glass-panel">
             <div className="brand">
                 <div className="logo-icon"></div>
-                <h2>NEXUS</h2>
+                <h2>AEGIS</h2>
             </div>
 
             <nav className="nav-menu">
